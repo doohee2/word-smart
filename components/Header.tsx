@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable react-hooks/set-state-in-effect */
 
-import { Settings, User, LogOut, Moon, Sun, CloudOff } from "lucide-react";
+import { Settings, User, LogOut, Moon, Sun, CloudOff, RefreshCw } from "lucide-react";
 import { FileOpenButton } from "./FileOpenButton";
 import { useSession, signIn, signOut } from "next-auth/react";
 import Image from "next/image";
@@ -12,7 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useStudySession } from "@/providers/StudySessionProvider";
 import { ConfirmModal } from "./ConfirmModal";
 import { Logo } from "./Logo";
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { useNetworkStatus, checkNetworkNow } from "@/hooks/useNetworkStatus";
 import { useDataSync } from "@/hooks/useDataSync";
 import { resetFatalSessionError } from "@/lib/fetchAuth";
 
@@ -25,6 +25,7 @@ export function Header() {
   const { isActiveSession, setIsActiveSession } = useStudySession();
   const [modalConfig, setModalConfig] = useState<{isOpen: boolean, targetHref: string}>({isOpen: false, targetHref: ''});
   const [isSessionExpiredOpen, setIsSessionExpiredOpen] = useState(false);
+  const [isCheckingNetwork, setIsCheckingNetwork] = useState(false);
   const isHandlingExpiryRef = useRef(false);
   const isOnline = useNetworkStatus();
   useDataSync();
@@ -57,6 +58,19 @@ export function Header() {
   const handleCloseExpiryModal = () => {
     setIsSessionExpiredOpen(false);
     // isHandlingExpiryRef.current = true 상태를 유지하여 반복 팝업 없이 로컬 데이터 조회를 유지
+  };
+
+  const handleManualNetworkCheck = async () => {
+    if (isCheckingNetwork) return;
+    setIsCheckingNetwork(true);
+    try {
+      await Promise.all([
+        checkNetworkNow(),
+        new Promise((resolve) => setTimeout(resolve, 350)),
+      ]);
+    } finally {
+      setIsCheckingNetwork(false);
+    }
   };
 
   const handleLinkClick = (e: React.MouseEvent, href: string) => {
@@ -106,11 +120,24 @@ export function Header() {
             </button>
           )}
 
-          {!isOnline && (
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-error/10 text-error border border-error/20 font-medium text-xs shadow-xs ml-1 mr-0.5" title="현재 오프라인 상태입니다. 로컬 기기의 학습 기록은 다시 연결되면 서버에 저장됩니다.">
-              <CloudOff size={14} className="animate-pulse shrink-0 text-error/80" />
-              <span className="hidden sm:inline">오프라인 모드</span>
-            </div>
+          {mounted && !isOnline && (
+            <button
+              type="button"
+              onClick={handleManualNetworkCheck}
+              disabled={isCheckingNetwork}
+              aria-label="오프라인 모드 - 탭하여 네트워크 연결 다시 확인"
+              title="현재 오프라인 상태입니다. 탭하여 네트워크 연결을 다시 확인합니다."
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-error/10 hover:bg-error/20 active:scale-95 text-error border border-error/20 font-medium text-xs shadow-xs ml-1 mr-0.5 cursor-pointer transition-all disabled:opacity-70"
+            >
+              {isCheckingNetwork ? (
+                <RefreshCw size={14} className="animate-spin shrink-0 text-error" />
+              ) : (
+                <CloudOff size={14} className="animate-pulse shrink-0 text-error/80" />
+              )}
+              <span className="hidden sm:inline">
+                {isCheckingNetwork ? "연결 확인 중..." : "오프라인 모드"}
+              </span>
+            </button>
           )}
 
           <Link href="/settings" onClick={(e) => handleLinkClick(e, "/settings")} aria-label="설정" className="p-1.5 text-on-surface-variant hover:bg-surface-variant rounded-full transition-colors">
