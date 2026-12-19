@@ -115,7 +115,7 @@ CSV 파일을 불러올 때 첫 행의 헤더명 또는 문자 유니코드를 �
 * `GOOGLE_CLIENT_ID`: Google Cloud Console OAuth 2.0 클라이언트 ID (Google Drive API `drive.readonly` 스코프 포함)
 * `GOOGLE_CLIENT_SECRET`: Google Cloud Console OAuth 2.0 클라이언트 보안 비밀
 * `SUPABASE_URL`: Supabase 프로젝트 URL
-* `SUPABASE_ANON_KEY`: Supabase 프로젝트 API Key (서버 라우트 핸들러 전용)
+* `SUPABASE_SECRET_KEY`: Supabase 서버 전용 Secret Key (`sb_secret_...`, 서버 라우트 핸들러 전용)
 
 ---
 
@@ -180,7 +180,7 @@ CSV 파일을 불러올 때 첫 행의 헤더명 또는 문자 유니코드를 �
   * 모든 API 라우트에 `zod` 스키마 검증을 적용하여 잘못된 페이로드 유입 시 HTTP 400을 반환합니다.
   * DB 에러 스택 트레이스는 서버 콘솔에만 기록하고 브라우저에는 정제된 메시지만 반환합니다.
 * **Zero-Leak 환경 변수 격리 (`lib/supabase.ts`, `.env.local`):**
-  * Supabase URL과 Anon Key에서 `NEXT_PUBLIC_` 접두사를 제거하고 순수 서버 측 백엔드 핸들러에서만 사용하는 서버 전용 환경 변수(`SUPABASE_URL`, `SUPABASE_ANON_KEY`)로 격리했습니다.
+  * 레거시 `anon` 키와 `NEXT_PUBLIC_` 접두사를 완전히 제거하고, 순수 서버 측 백엔드 핸들러에서만 사용하는 서버 전용 환경 변수(`SUPABASE_URL`, `SUPABASE_SECRET_KEY`)로 격리했습니다. 키 누락 시 폴백 없이 즉시 에러를 발생시키며 `persistSession: false`, `autoRefreshToken: false` 옵션으로 서버 전용 클라이언트를 초기화합니다.
 * **로그아웃 시 PWA 오프라인 캐시 Purge (`components/Header.tsx`):**
   * 공용 기기나 재배포 환경에서 잔류 캐시 노출을 방지하기 위해, 로그아웃 클릭 시 `caches.delete()`를 순회 호출하여 서비스 워커 캐시 스토리지를 완전히 비운 후 `signOut()`합니다.
 * **Vercel 배포 전용 6대 강력 HTTP 보안 헤더 (`next.config.ts`):**
@@ -249,7 +249,7 @@ CSV 파일을 불러올 때 첫 행의 헤더명 또는 문자 유니코드를 �
 * **서버리스 카운트 쿼리 리팩토링 (`app/api/db/upload/route.ts`):**
   * "계정당 단어 15,000개 제한" 검사 시, `words` 테이블을 이메일로 직접 검색하지 않고 `word_lists`에서 내 단어장 ID 목록(`listIds`)을 먼저 구한 뒤 `in('list_id', listIds)`로 집계하도록 쿼리를 정규화했습니다.
 * **NextAuth 서버 세션 기반 인가 및 DB 무결성 정책:**
-  * 본 프로젝트는 Supabase Auth 대신 **NextAuth.js (Google OAuth)**로 세션을 관리하며, Supabase 키(`SUPABASE_ANON_KEY`)를 브라우저에 일절 노출하지 않고 오직 Next.js 백엔드 라우트 핸들러(`app/api/**`) 내부에서만 호출합니다.
+  * 본 프로젝트는 Supabase Auth 대신 **NextAuth.js (Google OAuth)**로 세션을 관리하며, Supabase 서버 전용 시크릿 키(`SUPABASE_SECRET_KEY`)를 브라우저에 일절 노출하지 않고 오직 Next.js 백엔드 라우트 핸들러(`app/api/**`) 내부에서만 호출합니다.
   * 단어장 조회(`list`) 및 다운로드(`download`)는 로그인한 모든 사용자에게 공유(Public Read)되지만, 단어장 업로드/갱신(`upload`) 및 삭제(`delete`)는 반드시 `getServerSession(authOptions)`의 이메일과 `word_lists.user_email`이 일치하는 소유자만 수행할 수 있도록 서버 코드 레벨에서 엄격히 통제합니다.
 * **앱 정보 모달 UI 개편 및 개인정보처리방침 연동 (`components/InfoModal.tsx`):**
   * 최신 버전 업데이트 버튼을 모달 맨 아래에서 설명 텍스트(`APP_INFO_MESSAGE`) 바로 아래 줄 **중앙**으로 재배치하고, 폰트 크기를 본문과 동일한 `text-body-md font-medium`으로 조정하여 시각적 안정감을 높였습니다.
