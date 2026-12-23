@@ -4,6 +4,18 @@ import { db } from "@/lib/db";
 import { useNetworkStatus } from "./useNetworkStatus";
 import { fetchWithSessionRetry } from "@/lib/fetchAuth";
 
+interface ServerHistoryRow {
+  id: string;
+  user_email: string;
+  created_at: string;
+  type: "study" | "test";
+  total_count: number;
+  completed_count: number;
+  incomplete_words: string;
+  complete_words: string;
+  lang?: "en" | "ja" | "zh";
+}
+
 export function useDataSync() {
   const { data: session } = useSession();
   const isOnline = useNetworkStatus();
@@ -27,7 +39,7 @@ export function useDataSync() {
           h
         ]));
         
-        const missingIds: any[] = [];
+        const missingIds: Array<string | number> = [];
         
         // 1. Downstream: sync deletions, update legacy records with serverId, and find missing
         for (const h of data.history) {
@@ -100,7 +112,7 @@ export function useDataSync() {
           const fetchData = await fetchRes.json();
           
           if (fetchData.history && fetchData.history.length > 0) {
-            const newRecords = fetchData.history.map((h: any) => ({
+            const newRecords = (fetchData.history as ServerHistoryRow[]).map((h) => ({
               serverId: h.id,
               userEmail: h.user_email,
               createdAt: new Date(h.created_at),
@@ -109,16 +121,16 @@ export function useDataSync() {
               completedCount: h.completed_count,
               incompleteWords: h.incomplete_words,
               completeWords: h.complete_words,
-              isSynced: true
+              isSynced: true,
+              lang: h.lang,
             }));
 
             await db.history.bulkAdd(newRecords);
           }
         }
       }
-    } catch (error) {
+    } catch {
       // Silently ignore network or timeout errors in background sync
-      // console.error("Background sync error (history):", error);
     }
   }, [session?.user?.email]);
 
@@ -149,9 +161,8 @@ export function useDataSync() {
           }
         }
       }
-    } catch (error) {
+    } catch {
       // Silently ignore network or timeout errors
-      // console.error("Background sync error (lists):", error);
     }
   }, [session?.user?.email]);
 

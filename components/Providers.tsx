@@ -12,7 +12,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        retry: (failureCount, _error) => {
+        retry: (failureCount) => {
           if (typeof navigator !== "undefined" && !navigator.onLine) {
             return false; // 오프라인 감지 시 즉시 재시도 차단하여 0.1초 만에 로컬 캐시 개방
           }

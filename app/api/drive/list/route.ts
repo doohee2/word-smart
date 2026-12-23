@@ -4,7 +4,11 @@ import { authOptions } from "@/auth";
 import { z } from "zod";
 
 const driveListSchema = z.object({
-  folderId: z.string().optional().default("root"),
+  folderId: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]+$/, "Invalid folderId")
+    .optional()
+    .default("root"),
 });
 
 export async function GET(request: NextRequest) {

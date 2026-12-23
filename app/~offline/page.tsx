@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { WifiOff, RefreshCw } from "lucide-react";
 
 export const metadata = {
@@ -22,13 +23,13 @@ export default function OfflinePage() {
           (이전에 방문한 적 있는 학습, 테스트 화면 등은 캐시를 통해 접근 가능합니다.)
         </p>
 
-        <a 
+        <Link 
           href="/"
           className="flex items-center gap-2 bg-primary text-on-primary px-6 py-3 rounded-xl font-bold hover:bg-primary/90 transition-colors"
         >
           <RefreshCw size={20} />
           홈으로 돌아가기
-        </a>
+        </Link>
       </div>
     </div>
   );

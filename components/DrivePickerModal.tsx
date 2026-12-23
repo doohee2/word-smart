@@ -26,11 +26,11 @@ export default function DrivePickerModal({ isOpen, onClose, onSelectFile }: Driv
   const [isInitialized, setIsInitialized] = useState(false);
   const [defaultFolderId, setDefaultFolderId] = useState<string | null>(null);
   
-  // 寃쎈줈 ?곹깭 (breadcrumb)
+  // 경로 상태 (breadcrumb)
   const [path, setPath] = useState<{ id: string; name: string }[]>([{ id: "root", name: "내 드라이브" }]);
   const currentFolderId = path[path.length - 1]?.id || "root";
 
-  // 紐⑤떖 ?대┫ ??珥덇린 ?곹깭 ?뗭뾽
+  // 모달 열릴 때 초기 상태 셋업
   useEffect(() => {
     if (isOpen) {
       const storedFolderId = localStorage.getItem("defaultFolderId");
@@ -52,16 +52,16 @@ export default function DrivePickerModal({ isOpen, onClose, onSelectFile }: Driv
       setIsInitialized(true);
     } else {
       setIsInitialized(false);
-      // 紐⑤떖???ロ옄 ??寃쎈줈瑜?珥덇린?뷀빐?먯뼱 ?ㅼ쓬 踰??대┫ ??源쒕묀?꾩쓣 諛⑹?
+      // 모달이 닫힐 때 경로를 초기화해 두어 다음 번 열릴 때 깜빡임을 방지
       setPath([{ id: "root", name: "내 드라이브" }]);
     }
   }, [isOpen]);
 
-  // ?대뜑 ?꾩씠?붽? 諛붾??뚮쭏???뚯씪 紐⑸줉 ?ㅼ떆 遺덈윭?ㅺ린
+  // 폴더 아이디가 바뀔 때마다 파일 목록 다시 불러오기
   useEffect(() => {
     if (!isOpen || !isInitialized) return;
 
-    let ignore = false; // ?뚮옒洹몃? ?ъ슜?섏뿬 Race Condition 諛⑹?
+    let ignore = false; // 플래그를 사용하여 Race Condition 방지
 
     async function fetchFiles() {
       setLoading(true);
@@ -91,7 +91,7 @@ export default function DrivePickerModal({ isOpen, onClose, onSelectFile }: Driv
     fetchFiles();
     
     return () => {
-      ignore = true; // ?섏〈?깆씠 蹂寃쎈릺???댄럺?멸? ?뺣━?????댁쟾 ?붿껌 臾댁떆
+      ignore = true; // 의존성이 변경되어 이펙트가 정리될 때 이전 요청 무시
     };
   }, [isOpen, isInitialized, currentFolderId]);
 
@@ -127,7 +127,7 @@ export default function DrivePickerModal({ isOpen, onClose, onSelectFile }: Driv
 
   if (!isOpen) return null;
 
-  // ?쒕쾭 API?먯꽌 ?대? ?대뜑? CSV留??꾪꽣留곹빐??蹂대궡以?
+  // 서버 API에서 이미 폴더와 CSV만 필터링해서 보내줌
   const displayFiles = files;
 
   return (

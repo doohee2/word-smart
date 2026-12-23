@@ -8,8 +8,28 @@ import { BookOpen, PlaySquare, Calendar, ChevronDown, ChevronUp, RefreshCw, Tras
 import clsx from "clsx";
 import { fetchWithSessionRetry } from "@/lib/fetchAuth";
 
+interface ServerHistoryKey {
+  id: string;
+  created_at: string;
+  type: 'study' | 'test';
+  is_deleted?: boolean;
+}
+
+interface ServerHistoryRow {
+  id: string;
+  user_email: string;
+  created_at: string;
+  type: 'study' | 'test';
+  total_count: number;
+  completed_count: number;
+  incomplete_words: string;
+  complete_words: string;
+  lang?: 'en' | 'ja' | 'zh';
+}
+
 export default function HistoryPage() {
   const { data: session } = useSession();
+  const userEmail = session?.user?.email;
   
   // Format to YYYY-MM
   const currentMonthStr = new Date().toISOString().slice(0, 7);
@@ -20,22 +40,31 @@ export default function HistoryPage() {
   const rawHistory = useLiveQuery(() => db.history.toArray());
 
   useEffect(() => {
-    if (!session?.user?.email || !selectedMonth || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
-    
-    setIsSyncing(true);
-    // 1. Fetch keys (id, created_at, type) for the selected month
-    fetchWithSessionRetry(`/api/history?month=${selectedMonth}&keysOnly=true`, {
-      signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(5000) : undefined
-    })
-      .then(res => res.json())
-      .then(async data => {
+    if (!userEmail || !selectedMonth || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+
+    let cancelled = false;
+
+    const syncSelectedMonth = async () => {
+      try {
+        await Promise.resolve();
+        if (cancelled) return;
+        setIsSyncing(true);
+
+        // 1. Fetch keys (id, created_at, type) for the selected month
+        const res = await fetchWithSessionRetry(`/api/history?month=${selectedMonth}&keysOnly=true`, {
+          signal: typeof AbortSignal !== 'undefined' ? AbortSignal.timeout(5000) : undefined
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+
         if (data.history && data.history.length > 0) {
+          const serverKeys = data.history as ServerHistoryKey[];
           const localItems = await db.history.toArray();
           const localServerIds = new Set(localItems.map(h => h.serverId).filter(Boolean));
           const localKeys = new Set(localItems.map(h => `${new Date(h.createdAt).getTime()}_${h.type}`));
           
           // Attach serverId to legacy records if missing
-          for (const h of data.history) {
+          for (const h of serverKeys) {
             if (!localServerIds.has(h.id)) {
               const key = `${new Date(h.created_at).getTime()}_${h.type}`;
               const localItem = localItems.find(item => `${new Date(item.createdAt).getTime()}_${item.type}` === key);
@@ -47,12 +76,13 @@ export default function HistoryPage() {
           }
 
           // Find records we don't have locally
-          const missingIds = data.history.filter((h: any) => {
+          const missingIds = serverKeys.filter((h) => {
+            if (h.is_deleted) return false;
             if (localServerIds.has(h.id)) return false;
             const key = `${new Date(h.created_at).getTime()}_${h.type}`;
             if (localKeys.has(key)) return false;
             return true;
-          }).map((h: any) => h.id);
+          }).map((h) => h.id);
 
           if (missingIds.length > 0) {
             // 2. Fetch full records for missing IDs
@@ -66,7 +96,7 @@ export default function HistoryPage() {
             const fetchData = await fetchRes.json();
             
             if (fetchData.history && fetchData.history.length > 0) {
-              const newRecords = fetchData.history.map((h: any) => ({
+              const newRecords = (fetchData.history as ServerHistoryRow[]).map((h) => ({
                 serverId: h.id,
                 userEmail: h.user_email,
                 createdAt: new Date(h.created_at),
@@ -75,23 +105,33 @@ export default function HistoryPage() {
                 completedCount: h.completed_count,
                 incompleteWords: h.incomplete_words,
                 completeWords: h.complete_words,
-                isSynced: true
+                isSynced: true,
+                lang: h.lang,
               }));
 
               await db.history.bulkAdd(newRecords);
             }
           }
         }
-      })
-      .catch(console.error)
-      .finally(() => setIsSyncing(false));
-  }, [session?.user?.email, selectedMonth]);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setIsSyncing(false);
+      }
+    };
+
+    void syncSelectedMonth();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userEmail, selectedMonth]);
 
   const userHistory = useMemo(() => {
-    if (!rawHistory || !session?.user?.email) return [];
+    if (!rawHistory || !userEmail) return [];
     
     const sorted = rawHistory
-      .filter(h => h.userEmail === session.user?.email && !h.isDeleted)
+      .filter(h => h.userEmail === userEmail && !h.isDeleted)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     const deduped: typeof sorted = [];
@@ -107,7 +147,7 @@ export default function HistoryPage() {
       }
     }
     return deduped;
-  }, [rawHistory, session?.user?.email]);
+  }, [rawHistory, userEmail]);
 
   const availableMonths = useMemo(() => {
     const months = new Set<string>();

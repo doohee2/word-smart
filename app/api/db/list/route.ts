@@ -1,9 +1,17 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/auth";
 import { supabase } from "@/lib/supabase";
 
-export async function GET(_request: NextRequest) {
+interface WordListRow {
+  id: string;
+  title: string;
+  lang?: "en" | "ja" | "zh" | null;
+  user_email: string;
+  created_at: string;
+}
+
+export async function GET() {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.email) {
@@ -11,10 +19,13 @@ export async function GET(_request: NextRequest) {
     }
 
     // 1. Fetch all word lists (public access)
-    let { data: lists, error: listsError } = await supabase
+    const initial = await supabase
       .from('word_lists')
       .select('id, title, lang, user_email, created_at')
       .order('title', { ascending: true });
+
+    let lists: WordListRow[] | null = initial.data as WordListRow[] | null;
+    let listsError = initial.error;
 
     // Fallback if lang column does not exist in Supabase DB yet (Postgres error 42703)
     if (listsError && listsError.code === '42703') {
@@ -22,7 +33,7 @@ export async function GET(_request: NextRequest) {
         .from('word_lists')
         .select('id, title, user_email, created_at')
         .order('title', { ascending: true });
-      lists = fallback.data as any;
+      lists = fallback.data as WordListRow[] | null;
       listsError = fallback.error;
     }
 

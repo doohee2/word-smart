@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import React, { createContext, useContext, useEffect, ReactNode, useCallback, useSyncExternalStore } from "react";
 
 export interface TTSSettings {
   ttsRate: number;
@@ -23,6 +23,9 @@ interface TTSSettingsContextProps {
   isLoaded: boolean;
 }
 
+const SETTINGS_STORAGE_KEY = "word_smart_tts_settings";
+const LEGACY_MUTE_KEY = "word_smart_muted";
+
 const defaultSettings: TTSSettings = {
   ttsRate: 1.0,
   ttsPitch: 1.0,
@@ -38,69 +41,129 @@ const defaultSettings: TTSSettings = {
   audioSessionMode: 'auto',
 };
 
+type NavigatorWithAudioSession = Navigator & {
+  audioSession?: { type: string };
+};
+
 const applyAudioSessionMode = (mode: 'auto' | 'ambient' | 'transient') => {
   try {
     if (typeof navigator !== 'undefined' && 'audioSession' in navigator) {
-      (navigator as any).audioSession.type = mode;
+      const nav = navigator as NavigatorWithAudioSession;
+      if (nav.audioSession) {
+        nav.audioSession.type = mode;
+      }
     }
   } catch {}
 };
 
+const settingsListeners = new Set<() => void>();
+let cachedRawSettings: string | null | undefined = undefined;
+let cachedRawMute: string | null | undefined = undefined;
+let cachedSettings: TTSSettings = defaultSettings;
+
+function readTTSSettings(): TTSSettings {
+  if (typeof window === "undefined") return defaultSettings;
+
+  const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
+  const legacyMute = localStorage.getItem(LEGACY_MUTE_KEY);
+
+  if (saved === cachedRawSettings && legacyMute === cachedRawMute) {
+    return cachedSettings;
+  }
+
+  let parsedSettings: TTSSettings = { ...defaultSettings };
+  if (saved) {
+    try {
+      parsedSettings = { ...parsedSettings, ...JSON.parse(saved) };
+      if (parsedSettings.ttsRate > 1.5) {
+        parsedSettings.ttsRate = 1.5;
+      }
+    } catch (e) {
+      console.error("Failed to parse TTS settings", e);
+    }
+  }
+
+  if (legacyMute !== null) {
+    parsedSettings.isSfxMuted = legacyMute === "true";
+  }
+
+  cachedRawSettings = saved;
+  cachedRawMute = legacyMute;
+  cachedSettings = parsedSettings;
+  return cachedSettings;
+}
+
+function getServerTTSSettings(): TTSSettings {
+  return defaultSettings;
+}
+
+function subscribeTTSSettings(listener: () => void) {
+  settingsListeners.add(listener);
+  const handleChange = () => listener();
+  const handleStorage = (e: StorageEvent) => {
+    if (e.key === SETTINGS_STORAGE_KEY || e.key === LEGACY_MUTE_KEY) {
+      listener();
+    }
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("word_smart_mute_change", handleChange);
+    window.addEventListener("storage", handleStorage);
+  }
+  return () => {
+    settingsListeners.delete(listener);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("word_smart_mute_change", handleChange);
+      window.removeEventListener("storage", handleStorage);
+    }
+  };
+}
+
+function notifySettingsListeners() {
+  settingsListeners.forEach((listener) => listener());
+}
+
+const emptySubscribe = () => () => {};
+
 const TTSSettingsContext = createContext<TTSSettingsContextProps | undefined>(undefined);
 
 export function TTSSettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<TTSSettings>(defaultSettings);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const settings = useSyncExternalStore(
+    subscribeTTSSettings,
+    readTTSSettings,
+    getServerTTSSettings
+  );
+  const isLoaded = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("word_smart_tts_settings");
-    let initialSettings = { ...defaultSettings };
-    if (saved) {
-      try {
-        initialSettings = { ...initialSettings, ...JSON.parse(saved) };
-        if (initialSettings.ttsRate > 1.5) {
-          initialSettings.ttsRate = 1.5;
-        }
-      } catch (e) {
-        console.error("Failed to parse TTS settings", e);
-      }
-    }
-    
-    // Migrate legacy mute setting
-    const legacyMute = localStorage.getItem("word_smart_muted");
-    if (legacyMute !== null) {
-      initialSettings.isSfxMuted = legacyMute === "true";
-    }
-
-    setSettings(initialSettings);
-    setIsLoaded(true);
-    applyAudioSessionMode(initialSettings.audioSessionMode || 'auto');
-
-    const handleLegacyMuteChange = () => {
-      const current = localStorage.getItem("word_smart_muted");
-      setSettings(prev => ({ ...prev, isSfxMuted: current === "true" }));
-    };
-    window.addEventListener("word_smart_mute_change", handleLegacyMuteChange);
-    return () => window.removeEventListener("word_smart_mute_change", handleLegacyMuteChange);
-  }, []);
+    applyAudioSessionMode(settings.audioSessionMode || 'auto');
+  }, [settings.audioSessionMode]);
 
   const updateSettings = useCallback((newSettings: Partial<TTSSettings>) => {
-    setSettings((prev) => {
-      const updated = { ...prev, ...newSettings };
-      localStorage.setItem("word_smart_tts_settings", JSON.stringify(updated));
-      
-      // Keep legacy word_smart_muted in sync if changed
-      if (newSettings.isSfxMuted !== undefined) {
-        localStorage.setItem("word_smart_muted", String(newSettings.isSfxMuted));
-        window.dispatchEvent(new Event("word_smart_mute_change"));
-      }
+    const current = readTTSSettings();
+    const updated: TTSSettings = { ...current, ...newSettings };
+    if (updated.ttsRate > 1.5) {
+      updated.ttsRate = 1.5;
+    }
 
-      if (newSettings.audioSessionMode) {
-        applyAudioSessionMode(newSettings.audioSessionMode);
-      }
+    const serialized = JSON.stringify(updated);
+    localStorage.setItem(SETTINGS_STORAGE_KEY, serialized);
+    cachedRawSettings = serialized;
 
-      return updated;
-    });
+    // Keep legacy word_smart_muted in sync if changed
+    if (newSettings.isSfxMuted !== undefined) {
+      const muteStr = String(newSettings.isSfxMuted);
+      localStorage.setItem(LEGACY_MUTE_KEY, muteStr);
+      cachedRawMute = muteStr;
+      window.dispatchEvent(new Event("word_smart_mute_change"));
+    }
+
+    cachedSettings = updated;
+
+    if (newSettings.audioSessionMode) {
+      applyAudioSessionMode(newSettings.audioSessionMode);
+    }
+
+    notifySettingsListeners();
   }, []);
 
   return (

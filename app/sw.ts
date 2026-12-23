@@ -72,7 +72,7 @@ const serwist = new Serwist({
     },
     {
       // 프로젝트 내부 static 고정 자산 (/_next/static/* 및 내부 에셋에만 1년짜리 CacheFirst 적용)
-      matcher({ url, request }) {
+      matcher({ url }) {
         return (
           url.pathname.startsWith("/_next/static/") ||
           url.pathname.startsWith("/icons/") ||
