@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { useRouter } from "next/navigation";
 import { ConfirmModal } from "./ConfirmModal";
 import { useLanguageMode } from "@/providers/LanguageModeProvider";
+import { fetchWithSessionRetry } from "@/lib/fetchAuth";
 
 export function FileOpenButton() {
   const { status } = useSession();
@@ -188,7 +189,7 @@ export function FileOpenButton() {
   const handleDriveFileSelect = async (fileId: string, fileName: string) => {
     setIsDriveModalOpen(false);
     try {
-      const res = await fetch(`/api/drive/download?fileId=${fileId}`);
+      const res = await fetchWithSessionRetry(`/api/drive/download?fileId=${encodeURIComponent(fileId)}`);
       if (!res.ok) throw new Error("Failed to download file from Drive");
       
       const buffer = await res.arrayBuffer();

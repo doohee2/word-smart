@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { maskExampleSentence } from "@/lib/textUtils";
 import { useLanguageMode } from "@/providers/LanguageModeProvider";
+import { buildUniqueQueue } from "@/lib/shuffle";
 
 export default function PDFPage() {
   const { langMode } = useLanguageMode();
@@ -43,7 +44,6 @@ export default function PDFPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (savedCount) setWordCount(savedCount);
     const savedType = localStorage.getItem('setting_pdfQuestionType');
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (savedType) setQuestionType(savedType as 'english' | 'korean' | 'random');
   }, []);
 
@@ -71,22 +71,9 @@ export default function PDFPage() {
 
   const startPreview = () => {
     if (!rawWords) return;
-    const pool = [...rawWords];
-    pool.sort(() => 0.5 - Math.random());
     const count = currentCount > 0 ? currentCount : 50;
-    
-    let selectedWords: Word[] = [];
-    if (count <= pool.length) {
-      selectedWords = pool.slice(0, count);
-    } else {
-      selectedWords = [...pool];
-      let remaining = count - pool.length;
-      while (remaining > 0) {
-        selectedWords.push(pool[Math.floor(Math.random() * pool.length)]);
-        remaining--;
-      }
-    }
-    
+    const selectedWords = buildUniqueQueue(rawWords, count);
+
     setPreviewWords(selectedWords);
     setIsPreviewMode(true);
     setIsModalOpen(false);

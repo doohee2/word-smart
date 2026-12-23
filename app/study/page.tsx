@@ -5,7 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db, Word } from "@/lib/db";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useSession } from "next-auth/react";
-import { Play, Volume2, VolumeX, Settings2, X, Info, Folder, Check, History, RotateCcw, CheckCircle, Minus, Plus, ChevronLeft, ChevronRight, Languages } from "lucide-react";
+import { Play, Volume2, VolumeX, Settings2, X, Info, Folder, RotateCcw, CheckCircle, Minus, Plus, ChevronLeft, ChevronRight, Languages } from "lucide-react";
 import clsx from "clsx";
 import { motion, AnimatePresence } from "framer-motion";
 import { useStudySession } from "@/providers/StudySessionProvider";
@@ -16,6 +16,7 @@ import { useLanguageMode } from "@/providers/LanguageModeProvider";
 import { useAppSound } from "@/hooks/useAppSound";
 import { useTTSSettings } from "@/providers/TTSSettingsProvider";
 import { buildUniqueQueue } from "@/lib/shuffle";
+import { fetchWithSessionRetry } from "@/lib/fetchAuth";
 import { DrawingPad } from "@/components/DrawingPad";
 
 export default function StudyPage() {
@@ -95,7 +96,6 @@ export default function StudyPage() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showKoSentence, setShowKoSentence] = useState(false);
   const [direction, setDirection] = useState(1);
-  const [sessionLearnedCount, setSessionLearnedCount] = useState(0);
   const [maxReachedIndex, setMaxReachedIndex] = useState(0);
   const [sessionAnswers, setSessionAnswers] = useState<{ [index: number]: boolean }>({});
   const [isRevealed, setIsRevealed] = useState(false);
@@ -145,7 +145,6 @@ export default function StudyPage() {
     setIsModalOpen(false);
     setStudyQueue([]);
     setCurrentIndex(0);
-    setSessionLearnedCount(0);
   }, [activeListIdsString]);
 
   // Auto-save progress
@@ -160,7 +159,7 @@ export default function StudyPage() {
       timestamp: Date.now()
     };
     localStorage.setItem(saveKey, JSON.stringify(state));
-  }, [isStarted, isJa, studyQueue, currentIndex, sessionAnswers, maxReachedIndex]);
+  }, [isStarted, langMode, studyQueue, currentIndex, sessionAnswers, maxReachedIndex]);
 
   const handlePreStartCheck = () => {
     const saveKey = langMode === 'ja' ? 'word_smart_resume_study_ja' : langMode === 'zh' ? 'word_smart_resume_study_zh' : 'word_smart_resume_study_en';
@@ -186,9 +185,6 @@ export default function StudyPage() {
       setCurrentIndex(savedState.currentIndex);
       setSessionAnswers(savedState.sessionAnswers);
       setMaxReachedIndex(savedState.maxReachedIndex);
-      
-      const learned = Object.values(savedState.sessionAnswers).filter(v => v === true).length;
-      setSessionLearnedCount(learned);
       
       setIsStarted(true);
       setShowResumePrompt(false);
@@ -241,7 +237,6 @@ export default function StudyPage() {
     
     setStudyQueue(queue);
     setCurrentIndex(0);
-    setSessionLearnedCount(0);
     setMaxReachedIndex(0);
     setSessionAnswers({});
     completedWordsRef.current = [];
@@ -282,12 +277,6 @@ export default function StudyPage() {
 
     const updatedAnswers = { ...sessionAnswers, [currentIndex]: learned };
     setSessionAnswers(updatedAnswers);
-
-    let totalLearned = 0;
-    for (const idx in updatedAnswers) {
-      if (updatedAnswers[idx] === true) totalLearned++;
-    }
-    setSessionLearnedCount(totalLearned);
 
     if (learned) {
       if (!completedWordsRef.current.includes(currentWord.word)) {
@@ -331,12 +320,12 @@ export default function StudyPage() {
         
         db.history.add(payload).then(id => {
           if (typeof navigator !== 'undefined' && navigator.onLine) {
-            fetch('/api/history', {
+            fetchWithSessionRetry('/api/history', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload)
-            }).then(res => res.json()).then(data => {
-              if (data.success && data.history?.id) {
+            }).then(res => (res.ok ? res.json() : null)).then(data => {
+              if (data?.success && data.history?.id) {
                 db.history.update(id, { isSynced: true, serverId: data.history.id });
               }
             }).catch(err => console.error("History sync error:", err));

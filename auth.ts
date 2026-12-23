@@ -1,4 +1,5 @@
 import GoogleProvider from "next-auth/providers/google";
+import type { JWT } from "next-auth/jwt";
 
 declare module "next-auth" {
   interface Session {
@@ -13,7 +14,16 @@ declare module "next-auth" {
   }
 }
 
-async function refreshAccessToken(token: any) {
+declare module "next-auth/jwt" {
+  interface JWT {
+    accessToken?: string;
+    accessTokenExpires?: number;
+    refreshToken?: string;
+    error?: string;
+  }
+}
+
+async function refreshAccessToken(token: JWT): Promise<JWT> {
   try {
     const url =
       "https://oauth2.googleapis.com/token?" +
@@ -43,11 +53,16 @@ async function refreshAccessToken(token: any) {
       accessTokenExpires: Date.now() + refreshedTokens.expires_in * 1000,
       refreshToken: refreshedTokens.refresh_token ?? token.refreshToken, // Fall back to old refresh token
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("RefreshAccessTokenError", error);
 
+    const oauthError =
+      typeof error === "object" && error !== null && "error" in error
+        ? (error as { error?: unknown }).error
+        : undefined;
+
     // 치명적 오류 (invalid_grant 등 권한 철회) 일 경우에만 강제 로그아웃 플래그 세팅
-    if (error?.error === "invalid_grant" || error?.error === "invalid_client") {
+    if (oauthError === "invalid_grant" || oauthError === "invalid_client") {
       return {
         ...token,
         error: "RefreshAccessTokenError",

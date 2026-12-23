@@ -4,7 +4,10 @@ import { authOptions } from "@/auth";
 import { z } from "zod";
 
 const driveDownloadSchema = z.object({
-  fileId: z.string().min(1, "File ID is required"),
+  fileId: z
+    .string()
+    .min(1, "File ID is required")
+    .regex(/^[a-zA-Z0-9_-]+$/, "Invalid fileId"),
 });
 
 export async function GET(
@@ -33,7 +36,7 @@ export async function GET(
 
     const { fileId } = parseResult.data;
 
-    const driveApiUrl = `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
+    const driveApiUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`;
 
     const response = await fetch(driveApiUrl, {
       method: "GET",

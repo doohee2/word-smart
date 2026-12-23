@@ -121,7 +121,7 @@ CSV 파일을 불러올 때 첫 행의 헤더명 또는 문자 유니코드를 �
 * `GOOGLE_CLIENT_SECRET`: Google Cloud Console OAuth 2.0 클라이언트 보안 비밀
 * `SUPABASE_URL`: Supabase 프로젝트 URL
 * `SUPABASE_SECRET_KEY`: Supabase 서버 전용 Secret Key (`sb_secret_...`, 서버 라우트 핸들러 전용)
-  * > **참고:** `lib/supabase.ts`는 모듈 로드 시점에 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY` 존재 여부를 즉시 검증하므로, Vercel의 **Production**뿐 아니라 PR 배포용 **Preview** 환경에도 두 변수가 설정되어 있어야 `npm run build` (`Collecting page data`)가 정상 완료됩니다.
+  * > **참고:** `lib/supabase.ts`는 지연 초기화(`getSupabase()` + `Proxy`)를 적용해 빌드 시점(`Collecting page data`)에는 에러를 내지 않지만, 실제 DB API 요청 시 두 변수가 없으면 즉시 에러를 발생시키므로 Vercel의 **Production**과 **Preview** 환경 모두에 설정되어 있어야 합니다.
 
 ---
 

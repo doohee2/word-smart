@@ -1,11 +1,11 @@
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 
 const ONLINE_CHECK_INTERVAL_MS = 15000;
 const OFFLINE_CHECK_INTERVAL_MS = 5000;
 const PING_TIMEOUT_MS = 1200;
 
 let currentOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
-const listeners = new Set<(online: boolean) => void>();
+const listeners = new Set<() => void>();
 let timerId: ReturnType<typeof setTimeout> | null = null;
 let isListening = false;
 let inFlightCheck: Promise<boolean> | null = null;
@@ -13,7 +13,7 @@ let inFlightCheck: Promise<boolean> | null = null;
 function notify(nextOnline: boolean) {
   if (currentOnline !== nextOnline) {
     currentOnline = nextOnline;
-    listeners.forEach((listener) => listener(nextOnline));
+    listeners.forEach((listener) => listener());
   }
 }
 
@@ -132,25 +132,26 @@ export function checkNetworkNow(): Promise<boolean> {
   return verifyNetwork(true);
 }
 
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  startMonitoring();
+
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      stopMonitoring();
+    }
+  };
+}
+
+function getSnapshot(): boolean {
+  return currentOnline;
+}
+
+function getServerSnapshot(): boolean {
+  return true;
+}
+
 export function useNetworkStatus(): boolean {
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator !== "undefined" ? currentOnline : true
-  );
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    listeners.add(setIsOnline);
-    startMonitoring();
-    setIsOnline(currentOnline);
-
-    return () => {
-      listeners.delete(setIsOnline);
-      if (listeners.size === 0) {
-        stopMonitoring();
-      }
-    };
-  }, []);
-
-  return isOnline;
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

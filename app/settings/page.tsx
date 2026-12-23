@@ -232,7 +232,6 @@ function WordListItem({
 }
 
 export default function SettingsPage() {
-  const { status } = useSession();
   const { langMode } = useLanguageMode();
   const allLists = useLiveQuery(() => db.wordLists.orderBy('title').toArray());
   const lists = allLists?.filter(l => langMode === 'ja' ? l.lang === 'ja' : langMode === 'zh' ? l.lang === 'zh' : (!l.lang || l.lang === 'en'));
@@ -314,7 +313,7 @@ export default function SettingsPage() {
           <p className="text-on-surface-variant">로딩 중...</p>
         ) : lists.length === 0 ? (
           <div className="text-center py-12 text-on-surface-variant border-2 border-dashed border-outline-variant rounded-2xl">
-            <p>{langMode === 'ja' ? '등록된 일본어 한자 단어장이 없습니다.' : '등록된 영어 단어장이 없습니다.'}</p>
+            <p>{langMode === 'ja' ? '등록된 일본어 한자 단어장이 없습니다.' : langMode === 'zh' ? '등록된 한자 단어장이 없습니다.' : '등록된 영어 단어장이 없습니다.'}</p>
             <p className="text-sm mt-2">우측 상단의 폴더 아이콘을 눌러 CSV 파일을 불러오세요.</p>
           </div>
         ) : (

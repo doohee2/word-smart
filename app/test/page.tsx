@@ -15,7 +15,8 @@ import { ZipfBadge } from "@/components/ZipfBadge";
 import { useLanguageMode } from "@/providers/LanguageModeProvider";
 import { useAppSound } from "@/hooks/useAppSound";
 import { useTTSSettings } from "@/providers/TTSSettingsProvider";
-import { buildUniqueQueue } from "@/lib/shuffle";
+import { buildUniqueQueue, shuffleArray } from "@/lib/shuffle";
+import { fetchWithSessionRetry } from "@/lib/fetchAuth";
 
 interface TestWord {
   wordData: Word;
@@ -155,7 +156,7 @@ export default function TestPage() {
       timestamp: Date.now()
     };
     localStorage.setItem(saveKey, JSON.stringify(state));
-  }, [isStarted, isJa, testQueue, currentIndex, score, totalTested]);
+  }, [isStarted, langMode, testQueue, currentIndex, score, totalTested]);
 
   const handlePreStartCheck = () => {
     const saveKey = langMode === 'ja' ? 'word_smart_resume_test_ja' : langMode === 'zh' ? 'word_smart_resume_test_zh' : 'word_smart_resume_test_en';
@@ -325,12 +326,12 @@ export default function TestPage() {
           
           db.history.add(payload).then(id => {
             if (typeof navigator !== 'undefined' && navigator.onLine) {
-              fetch('/api/history', {
+              fetchWithSessionRetry('/api/history', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
-              }).then(res => res.json()).then(data => {
-                if (data.success && data.history?.id) {
+              }).then(res => (res.ok ? res.json() : null)).then(data => {
+                if (data?.success && data.history?.id) {
                   db.history.update(id, { isSynced: true, serverId: data.history.id });
                 }
               }).catch(err => console.error("History sync error:", err));
@@ -433,7 +434,8 @@ export default function TestPage() {
   };
 
   const playExampleAudio = () => {
-    if (!currentWord?.exampleEn || !('speechSynthesis' in window)) return;
+    const textToSpeak = isZh ? (currentWord?.exampleKo || currentWord?.exampleEn) : currentWord?.exampleEn;
+    if (!textToSpeak || !('speechSynthesis' in window)) return;
     const wasActive = window.speechSynthesis.speaking || window.speechSynthesis.pending;
     if (wasActive) {
       window.speechSynthesis.cancel();
@@ -441,7 +443,7 @@ export default function TestPage() {
     setIsSpeakingWord(false);
     setIsSpeakingExample(false);
 
-    const utterance = new SpeechSynthesisUtterance(currentWord.exampleEn);
+    const utterance = new SpeechSynthesisUtterance(textToSpeak);
     utterance.lang = isZh ? 'ko-KR' : isJa ? 'ja-JP' : 'en-US';
     applyTTSSettings(utterance);
 
@@ -476,7 +478,7 @@ export default function TestPage() {
       if (revealedIndices.length < maxHints) {
         const available = Array.from({length: wordLen}, (_, i) => i).filter(i => !revealedIndices.includes(i) && currentWord.word[i] !== ' ');
         if (available.length > 0) {
-          const toReveal = available[Math.floor(Math.random() * available.length)];
+          const toReveal = shuffleArray(available)[0];
           setRevealedIndices(prev => [...prev, toReveal]);
         }
         setSpellingInput("");
