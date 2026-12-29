@@ -1049,7 +1049,12 @@ export default function StudyPage() {
       )}
 
       {/* Drawing Pad */}
-      <DrawingPad isOpen={isDrawingPadOpen} onClose={() => setIsDrawingPadOpen(false)} />
+      <DrawingPad
+        isOpen={isDrawingPadOpen}
+        onClose={() => setIsDrawingPadOpen(false)}
+        word={currentWord?.word}
+        langMode={langMode}
+      />
     </div>
   );
 }
