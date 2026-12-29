@@ -613,7 +613,7 @@ export default function TestPage() {
       ) : (
         // --- Test Screen ---
         <div className="flex-1 flex flex-col w-full max-w-3xl mx-auto">
-          <div className="w-full flex justify-between items-center mb-6 px-1">
+          <div className="w-full flex justify-between items-center mb-3 px-1">
             <div className="flex items-center gap-2 text-on-surface-variant">
               <Folder size={20} />
               <span className="text-label-sm uppercase tracking-wider truncate max-w-[150px] md:max-w-[300px]">
@@ -630,25 +630,25 @@ export default function TestPage() {
             </button>
           </div>
 
-          <section className="mb-6 flex gap-4 w-full justify-end">
-            <div className="bg-surface-container-lowest shadow-sm rounded-xl p-3 flex-1 md:w-32 text-center border border-surface-variant">
+          <section className="mb-3 flex gap-3 w-full justify-end">
+            <div className="bg-surface-container-lowest shadow-sm rounded-xl py-2 px-3 flex-1 md:w-32 text-center border border-surface-variant">
               <p className="text-label-sm text-on-surface-variant uppercase tracking-wider font-bold">점수</p>
-              <p className="text-headline-md font-bold text-primary mt-1">{score} / {totalTested}</p>
+              <p className="text-headline-md font-bold text-primary mt-0.5">{score} / {totalTested}</p>
             </div>
-            <div className="bg-surface-container-lowest shadow-sm rounded-xl p-3 flex-1 md:w-32 text-center border border-surface-variant">
+            <div className="bg-surface-container-lowest shadow-sm rounded-xl py-2 px-3 flex-1 md:w-32 text-center border border-surface-variant">
               <p className="text-label-sm text-on-surface-variant uppercase tracking-wider font-bold">정확도</p>
-              <p className="text-headline-md font-bold text-secondary mt-1">{accuracy}%</p>
+              <p className="text-headline-md font-bold text-secondary mt-0.5">{accuracy}%</p>
             </div>
           </section>
 
           {currentMode === 'mcq' && currentWord && (
             <div className="flex-1">
               <div className={clsx(
-                "bg-surface-container-lowest shadow-sm rounded-2xl p-8 mb-6 border text-center transition-all",
+                "bg-surface-container-lowest shadow-sm rounded-2xl p-4 md:p-6 mb-3.5 border text-center transition-all",
                 feedback === 'correct' ? "border-primary bg-primary-container/20" : 
                 feedback === 'incorrect' ? "border-error bg-error-container/20" : "border-surface-variant"
               )}>
-                <div className="flex justify-between items-center mb-4">
+                <div className="flex justify-between items-center mb-2.5">
                   <span className="inline-block px-3 py-1 bg-surface-variant text-on-surface-variant rounded-full text-label-sm font-bold">
                     문제 {totalTested + 1}
                   </span>
@@ -677,13 +677,13 @@ export default function TestPage() {
                   </button>
                 </div>
                 {isJa && currentWord.partOfSpeech && (
-                  <div className="mb-2">
+                  <div className="mb-1.5">
                     <span className="inline-block bg-primary text-on-primary text-title-md md:text-title-lg font-extrabold tracking-wide px-4 py-1 rounded-full shadow-sm">
                       {currentWord.partOfSpeech}
                     </span>
                   </div>
                 )}
-                <div className="relative inline-block mb-2">
+                <div className="relative inline-block mb-1.5">
                   <h3 className="text-display-word-mobile md:text-display-word font-bold text-on-surface tracking-tight break-words">
                     {currentWord.word}
                   </h3>
@@ -700,7 +700,7 @@ export default function TestPage() {
                 </div>
                 
                 {currentWord.exampleEn && (
-                  <div className="mt-6 bg-surface-container p-4 pb-2.5 rounded-xl text-left border border-surface-variant relative overflow-hidden group">
+                  <div className="mt-3.5 bg-surface-container p-3 pb-2.5 rounded-xl text-left border border-surface-variant relative overflow-hidden group">
                     <div className="flex items-start gap-3 relative z-0">
                       <button
                         onClick={(e) => { e.stopPropagation(); playExampleAudio(); }}
@@ -748,13 +748,13 @@ export default function TestPage() {
                 )}
                 
                 {feedback && (
-                  <div className={clsx("mt-4 font-bold text-headline-sm", feedback === 'correct' ? "text-primary" : "text-error")}>
+                  <div className={clsx("mt-3 font-bold text-headline-sm", feedback === 'correct' ? "text-primary" : "text-error")}>
                     {feedback === 'correct' ? "정답입니다!" : `오답입니다. 정답: ${correctAnswer}`}
                   </div>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-3">
                 {options.map((opt, i) => {
                   const hasParen = isJa && opt.includes("(");
                   const mainMeaning = hasParen ? opt.substring(0, opt.indexOf("(")).trim() : opt;
@@ -766,7 +766,7 @@ export default function TestPage() {
                       onClick={() => handleMCQSelect(opt)}
                       disabled={feedback !== null}
                       className={clsx(
-                        "border-2 rounded-xl p-3 min-h-[80px] flex flex-col items-center justify-center text-body-md font-bold transition-all active:scale-95 outline-none focus:ring-2 focus:ring-primary text-center gap-1",
+                        "border-2 rounded-xl p-2.5 min-h-[68px] md:min-h-[76px] flex flex-col items-center justify-center text-body-md font-bold transition-all active:scale-95 outline-none focus:ring-2 focus:ring-primary text-center gap-1",
                         feedback && opt === correctAnswer ? "border-primary bg-primary-container text-on-primary-container" :
                         feedback && opt !== correctAnswer ? "border-surface-variant bg-surface-container-lowest opacity-50 text-on-surface" :
                         "border-surface-variant bg-surface-container-lowest hover:border-primary-container hover:bg-surface-container text-on-surface"
@@ -784,7 +784,7 @@ export default function TestPage() {
           {currentMode === 'spelling' && currentWord && (
             <div className="flex-1 flex flex-col">
               <div className={clsx(
-                "bg-surface-container-lowest shadow-sm rounded-2xl p-4 md:p-6 mb-4 border text-center transition-all",
+                "bg-surface-container-lowest shadow-sm rounded-2xl p-4 md:p-5 mb-3 border text-center transition-all",
                 feedback === 'correct' ? "border-primary bg-primary-container/20" : 
                 feedback === 'incorrect' ? "border-error bg-error-container/20" : "border-surface-variant"
               )}>
@@ -797,23 +797,23 @@ export default function TestPage() {
                     listTitle={currentWord ? listMap.get(currentWord.listId)?.title : undefined}
                   />
                 </div>
-                <h3 className="text-display-word-mobile md:text-display-word font-bold text-primary mb-2 tracking-tight">
+                <h3 className="text-display-word-mobile md:text-display-word font-bold text-primary mb-1.5 tracking-tight">
                   {currentWord.meaningKo}
                 </h3>
                 
                 {currentWord.exampleKo && (
-                  <div className="mt-4 text-on-surface-variant text-body-lg">
+                  <div className="mt-2.5 text-on-surface-variant text-body-lg">
                     &quot;{currentWord.exampleKo}&quot;
                   </div>
                 )}
 
-                <div className="mt-4 md:mt-6 bg-surface-container py-4 md:py-6 rounded-xl w-full flex justify-center items-center px-4 min-h-[104px]">
+                <div className="mt-3 md:mt-4 bg-surface-container py-3.5 md:py-5 rounded-xl w-full flex justify-center items-center px-4 min-h-[88px]">
                   {feedback === 'incorrect' ? (
                     <span className={clsx("text-error font-bold text-center break-words", currentWord.word.length > 15 ? "text-headline-md" : "text-headline-lg tracking-widest")}>
                       {correctAnswer}
                     </span>
                   ) : (
-                    <div className={clsx("flex flex-wrap justify-center items-center gap-y-3", currentWord.word.length > 15 ? "text-headline-sm sm:text-headline-md tracking-wider" : "text-headline-lg tracking-widest")}>
+                    <div className={clsx("flex flex-wrap justify-center items-center gap-y-2.5", currentWord.word.length > 15 ? "text-headline-sm sm:text-headline-md tracking-wider" : "text-headline-lg tracking-widest")}>
                       {renderSpellingHint()}
                     </div>
                   )}
@@ -831,13 +831,13 @@ export default function TestPage() {
                 </div>
 
                 {feedback && (
-                  <div className={clsx("mt-4 font-bold text-headline-sm", feedback === 'correct' ? "text-primary" : "text-error")}>
+                  <div className={clsx("mt-3 font-bold text-headline-sm", feedback === 'correct' ? "text-primary" : "text-error")}>
                     {feedback === 'correct' ? "정답입니다!" : `오답입니다. 정답: ${correctAnswer}`}
                   </div>
                 )}
               </div>
 
-              <form onSubmit={handleSpellingSubmit} className="flex gap-4 mt-auto">
+              <form onSubmit={handleSpellingSubmit} className="flex gap-3 mt-auto">
                 <input 
                   ref={inputRef}
                   type="text"
